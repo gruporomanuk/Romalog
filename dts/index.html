@@ -64,6 +64,9 @@
   .meta { color: var(--text2); font-size: 12.5px; margin-top: 3px; }
   .monto { font-weight: 700; font-size: 15px; white-space: nowrap; text-align: right; }
   .monto .chico { display: block; font-weight: 500; font-size: 12px; color: var(--neg); margin-top: 3px; }
+  .estado { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 3px 10px; }
+  .estado.calle { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+  .estado.listo { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .neg { color: var(--neg); } .pos { color: var(--pos); }
   .total { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
   .total .lbl { color: var(--text2); font-size: 13px; font-weight: 600; letter-spacing: .3px; }
@@ -240,6 +243,9 @@
       `<div class="linea fuerte"><span class="l">Total entregado</span><span class="v acc">${plata(x.totalEntregado)}</span></div>` +
       `<div class="linea"><span class="l">Comisión</span><span class="v pos">${plata2(x.comision)}</span></div>`;
   }
+  // Repartos viejos (copiados antes de "estado") sin marcar: se muestran como "Repartido" si no hay dato.
+  const estadoDe = (r) => (r.rendido ? 'Rendido' : r.estado === 'En reparto' ? 'En reparto' : 'Repartido');
+
   function filaReparto(r, derecha) {
     const abierto = abiertos.has(String(r.numeroReparto));
     return `<div class="fila toca" data-n="${esc(r.numeroReparto)}">
@@ -260,7 +266,10 @@
     const totalTransf = transf.reduce((s, t) => s + (Number(t.monto) || 0), 0);
 
     $('tSinRendir').textContent = sinRendir.length;
-    $('tSinRendirSub').textContent = sinRendir.length ? `${plata(sinRendir.reduce((s, r) => s + r.totalPlanilla, 0))} en planillas` : 'Todo rendido';
+    const enCalle = sinRendir.filter((r) => estadoDe(r) === 'En reparto').length;
+    $('tSinRendirSub').textContent = sinRendir.length
+      ? [enCalle ? `${enCalle} en reparto` : '', sinRendir.length - enCalle ? `${sinRendir.length - enCalle} repartido${sinRendir.length - enCalle === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
+      : 'Todo rendido';
     $('tTransf').textContent = plata(totalTransf);
     $('tTransfSub').textContent = `${transf.length} transferencia${transf.length === 1 ? '' : 's'}`;
 
@@ -269,7 +278,15 @@
       ? sinRendir.map((r) => {
           const p = pendientesDe(r);
           const pTot = p.reduce((s, t) => s + (Number(t.monto) || 0), 0);
-          return filaReparto(r, `<div class="monto">${plata(r.totalPlanilla)}${p.length ? `<span class="chico">${p.length} transf. pend. · ${plata(pTot)}</span>` : ''}</div>`);
+          // Sin rendir: sin montos del reparto, solo si está en la calle o ya volvió (y sus transferencias pendientes).
+          const est = estadoDe(r);
+          return `<div class="fila">
+            <div class="izq">
+              <div class="titulo">N° ${esc(r.numeroReparto)}</div>
+              <div class="meta">${fechaCorta(r.fecha)} · ${esc(zonaTexto(r))}${r.repartidor ? ' · ' + esc(r.repartidor) : ''}</div>
+            </div>
+            <div class="monto"><span class="estado ${est === 'En reparto' ? 'calle' : 'listo'}">${est}</span>${p.length ? `<span class="chico">${p.length} transf. pend. · ${plata(pTot)}</span>` : ''}</div>
+          </div>`;
         }).join('')
       : '<div class="vacio">No hay repartos sin rendir.</div>';
 
