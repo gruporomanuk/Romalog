@@ -42,8 +42,10 @@
   .tile .lbl { color: var(--text2); font-size: 13px; }
   .tile .val { font-size: 26px; font-weight: 700; margin-top: 6px; }
   .tile .sub { color: var(--text2); font-size: 12px; margin-top: 2px; }
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1.8fr 1fr; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
   .tab { border: 0; background: transparent; color: var(--text2); border-radius: 9px; padding: 10px 2px; font-size: 13.5px; font-weight: 600; }
+  /* Celular: las 4 pestañas en 2 filas, así entra "Transferencias pendientes" completo. */
+  @media (max-width: 560px) { .tabs { grid-template-columns: 1fr 1fr; } }
   .fila.toca { cursor: pointer; }
   .flecha { color: var(--accent); font-size: 12px; margin-left: 6px; }
   .detalle { background: var(--input); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
@@ -119,7 +121,7 @@
     <div class="tabs" role="tablist">
       <button class="tab activa" data-tab="resumen">Resumen</button>
       <button class="tab" data-tab="sinRendir">Sin rendir</button>
-      <button class="tab" data-tab="transferencias">Transf.</button>
+      <button class="tab" data-tab="transferencias">Transferencias pendientes</button>
       <button class="tab" data-tab="rendidos">Rendidos</button>
     </div>
 
