@@ -42,8 +42,9 @@
   .tile .lbl { color: var(--text2); font-size: 13px; }
   .tile .val { font-size: 26px; font-weight: 700; margin-top: 6px; }
   .tile .sub { color: var(--text2); font-size: 12px; margin-top: 2px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr 1.8fr 1fr; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
-  .tab { border: 0; background: transparent; color: var(--text2); border-radius: 9px; padding: 10px 2px; font-size: 13.5px; font-weight: 600; }
+  /* Cada pestaña es un botón separado (con su borde), para que se note que son secciones distintas. */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1.8fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .tab { border: 1px solid var(--border); background: var(--card); color: var(--text2); border-radius: 12px; padding: 12px 6px; font-size: 13.5px; font-weight: 600; }
   /* Celular: las 4 pestañas en 2 filas, así entra "Transferencias pendientes" completo. */
   @media (max-width: 560px) { .tabs { grid-template-columns: 1fr 1fr; } }
   .fila.toca { cursor: pointer; }
@@ -58,7 +59,7 @@
   .resumen h2 { font-size: 16px; margin: 0 0 6px; }
   .resumen .nota { color: var(--text2); font-size: 12.5px; margin-bottom: 8px; }
   .acc { color: var(--accent); } 
-  .tab.activa { background: var(--accent); color: #fff; }
+  .tab.activa { background: var(--accent); border-color: var(--accent); color: #fff; }
   .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
   .fila:first-child { border-top: 0; }
   .fila .izq { min-width: 0; }
