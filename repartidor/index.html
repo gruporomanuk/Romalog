@@ -226,7 +226,7 @@
     $('tCobrar').textContent = plata(s.pago);
     $('tCobrarSub').textContent = `${s.cantidad} reparto${s.cantidad === 1 ? '' : 's'} rendido${s.cantidad === 1 ? '' : 's'}`;
     $('tEntregado').textContent = plata(s.entregado);
-    $('tEntregadoSub').textContent = `Devoluciones ${pct(s.devoluciones, s.totalPlanilla)}`;
+    $('tEntregadoSub').textContent = `Devoluciones ${pct(s.totalDescuentos, s.totalPlanilla)}`;
 
     // Por semana
     const semanas = semanasDe(delMes, mesActual);
@@ -238,12 +238,12 @@
           return `<div class="fila toca" data-semana="${w.clave}">
               <div class="izq">
                 <div class="titulo">${titulo}<span class="flecha">${abierto ? '▾' : '▸'}</span></div>
-                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.devoluciones, t.totalPlanilla)}</div>
+                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.totalDescuentos, t.totalPlanilla)}</div>
               </div>
               <div class="monto pos">${plata(t.pago)}</div>
             </div>` +
             (abierto
-              ? `<div class="detalle">${w.repartos.map((r) => `<div class="linea"><span class="l">N° ${esc(r.numeroReparto)} · ${fechaCorta(r.fecha)}${r.zona ? ' · ' + esc(r.zona) : ''}<br><small>Entregado ${plata(r.entregado)} · Devol. ${pct(r.devoluciones, r.totalPlanilla)}</small></span><span class="v pos">${plata2(r.pago)}</span></div>`).join('')}</div>`
+              ? `<div class="detalle">${w.repartos.map((r) => `<div class="linea"><span class="l">N° ${esc(r.numeroReparto)} · ${fechaCorta(r.fecha)}${r.zona ? ' · ' + esc(r.zona) : ''}<br><small>Entregado ${plata(r.entregado)} · Devol. ${pct(r.totalDescuentos, r.totalPlanilla)}</small></span><span class="v pos">${plata2(r.pago)}</span></div>`).join('')}</div>`
               : '');
         }).join('')
       : '<div class="vacio">Todavía no hay repartos rendidos este mes.</div>';
@@ -255,6 +255,7 @@
         linea('Total planilla', plata(s.totalPlanilla)) +
         linea(`Devoluciones (${pct(s.devoluciones, s.totalPlanilla)})`, plata(s.devoluciones)) +
         linea(`Sin existencia (${pct(s.sinExistencia, s.totalPlanilla)})`, plata(s.sinExistencia)) +
+        linea(`Total devoluciones (${pct(s.totalDescuentos, s.totalPlanilla)})`, plata(s.totalDescuentos)) +
         linea('Entregado', `<span class="acc">${plata(s.entregado)}</span>`, ' fuerte') +
         linea('A cobrar', `<span class="pos">${plata2(s.pago)}</span>`)
       : '<div class="vacio">Todavía no hay repartos rendidos este mes.</div>');
@@ -267,7 +268,7 @@
           return `<div class="fila toca${m === mesActual ? ' sel' : ''}" data-mes="${m}">
               <div class="izq">
                 <div class="titulo">${nombreMes(m)}</div>
-                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.devoluciones, t.totalPlanilla)}</div>
+                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.totalDescuentos, t.totalPlanilla)}</div>
               </div>
               <div class="monto pos">${plata(t.pago)}</div>
             </div>`;
