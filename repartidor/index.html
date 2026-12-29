@@ -8,7 +8,7 @@
 <!--
   Página de SOLO LECTURA para cada repartidor, sin cuenta: un link secreto por repartidor  .../Romalog/repartidor/#<token>
   Lee en tiempo real vista_repartidores/<token>/repartos (la arma la app ROM: services/vistaRepartidores.js).
-  Solo trae repartos RENDIDOS. "A cobrar" = 25 % de la comisión de cada reparto (campo pago, calculado en la app).
+  Solo trae repartos RENDIDOS y muestra SOLO el mes en curso (la app tampoco copia los meses anteriores). "A cobrar" = 25 % de la comisión de cada reparto (campo pago, calculado en la app).
   Semanas de lunes a sábado (un domingo va con la semana que empezó el lunes anterior), cortadas en el fin de mes.
   Se publica junto con la web (GitHub Actions).
 -->
@@ -113,11 +113,7 @@
       </div>
     </header>
 
-    <div class="mes">
-      <button id="mesAnt" aria-label="Mes anterior">‹</button>
-      <div class="nom" id="mesNombre">–</div>
-      <button id="mesSig" aria-label="Mes siguiente">›</button>
-    </div>
+    <div class="mes"><div class="nom" id="mesNombre" style="padding:12px 0">–</div></div>
 
     <div class="tiles">
       <div class="tile">
@@ -134,7 +130,6 @@
 
     <div class="card"><h2>Por semana</h2><div id="semanas"></div></div>
     <div class="card resumen" id="resumen"></div>
-    <div class="card"><h2>Por mes</h2><div id="meses"></div></div>
 
     <div class="pie">Solo lectura · repartos rendidos · se actualiza solo</div>
   </section>
@@ -180,12 +175,6 @@
     $('pantallaVista').classList.toggle('oculto', cual !== 'vista');
   };
 
-  // Meses con datos + el mes en curso, de más viejo a más nuevo.
-  const mesesDisponibles = () => {
-    const hoy = iso(new Date()).slice(0, 7);
-    return [...new Set([...repartos.map((r) => r.mes), hoy])].filter(Boolean).sort();
-  };
-
   const sumar = (lista) => {
     const s = { cantidad: lista.length, totalPlanilla: 0, devoluciones: 0, sinExistencia: 0, totalDescuentos: 0, entregado: 0, pago: 0 };
     for (const r of lista) for (const k of Object.keys(s)) if (k !== 'cantidad') s[k] += n(r[k]);
@@ -214,12 +203,8 @@
   }
 
   function dibujar() {
-    const meses = mesesDisponibles();
-    if (!meses.includes(mesActual)) mesActual = meses[meses.length - 1];
-    const i = meses.indexOf(mesActual);
+    mesActual = iso(new Date()).slice(0, 7); // solo el mes en curso
     $('mesNombre').textContent = nombreMes(mesActual);
-    $('mesAnt').disabled = i <= 0;
-    $('mesSig').disabled = i >= meses.length - 1;
 
     const delMes = repartos.filter((r) => r.mes === mesActual).sort((a, b) => b.fecha.localeCompare(a.fecha) || n(b.numeroReparto) - n(a.numeroReparto));
     const s = sumar(delMes);
@@ -260,24 +245,8 @@
         linea('A cobrar', `<span class="pos">${plata2(s.pago)}</span>`)
       : '<div class="vacio">Todavía no hay repartos rendidos este mes.</div>');
 
-    // Por mes (más nuevo primero); tocar un mes lo elige
-    const conDatos = meses.filter((m) => repartos.some((r) => r.mes === m)).reverse();
-    $('meses').innerHTML = conDatos.length
-      ? conDatos.map((m) => {
-          const t = sumar(repartos.filter((r) => r.mes === m));
-          return `<div class="fila toca${m === mesActual ? ' sel' : ''}" data-mes="${m}">
-              <div class="izq">
-                <div class="titulo">${nombreMes(m)}</div>
-                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.totalDescuentos, t.totalPlanilla)}</div>
-              </div>
-              <div class="monto pos">${plata(t.pago)}</div>
-            </div>`;
-        }).join('')
-      : '<div class="vacio">Todavía no hay repartos rendidos.</div>';
   }
 
-  $('mesAnt').addEventListener('click', () => { const m = mesesDisponibles(); mesActual = m[Math.max(0, m.indexOf(mesActual) - 1)]; dibujar(); });
-  $('mesSig').addEventListener('click', () => { const m = mesesDisponibles(); mesActual = m[Math.min(m.length - 1, m.indexOf(mesActual) + 1)]; dibujar(); });
   $('semanas').addEventListener('click', (e) => {
     const f = e.target.closest('[data-semana]');
     if (!f) return;
@@ -285,14 +254,6 @@
     abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k);
     dibujar();
   });
-  $('meses').addEventListener('click', (e) => {
-    const f = e.target.closest('[data-mes]');
-    if (!f) return;
-    mesActual = f.dataset.mes;
-    dibujar();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
   if (!/^[a-z0-9]{20,}$/.test(TOKEN)) {
     pantalla('sinLink');
   } else {
