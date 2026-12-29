@@ -8,7 +8,7 @@
 <!--
   Página de SOLO LECTURA para cada repartidor, sin cuenta: un link secreto por repartidor  .../Romalog/repartidor/#<token>
   Lee en tiempo real vista_repartidores/<token>/repartos (la arma la app ROM: services/vistaRepartidores.js).
-  Solo trae repartos RENDIDOS y muestra SOLO el mes en curso (la app tampoco copia los meses anteriores). "A cobrar" = 25 % de la comisión de cada reparto (campo pago, calculado en la app).
+  Solo trae repartos RENDIDOS y muestra SOLO el mes en curso (del 1 al 7, también el anterior). La app tampoco copia los meses viejos. "A cobrar" = 25 % de la comisión de cada reparto (campo pago, calculado en la app).
   Semanas de lunes a sábado (un domingo va con la semana que empezó el lunes anterior), cortadas en el fin de mes.
   Se publica junto con la web (GitHub Actions).
 -->
@@ -90,6 +90,7 @@
   @media (max-width: 380px) { .tile .val { font-size: 22px; } }
   .tile .val { white-space: nowrap; }
   @media (max-width: 420px) { .tile .val { font-size: 21px; } }
+  .tabs.meses { margin-bottom: 14px; }
   .mes { display: flex; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; }
   .mes button { background: none; border: 0; color: var(--accent); font-size: 22px; padding: 8px 18px; }
   .mes button:disabled { opacity: .25; cursor: default; }
@@ -113,7 +114,7 @@
       </div>
     </header>
 
-    <div class="mes"><div class="nom" id="mesNombre" style="padding:12px 0">–</div></div>
+    <div class="tabs meses" id="mesesVisibles"></div>
 
     <div class="tiles">
       <div class="tile">
@@ -175,6 +176,15 @@
     $('pantallaVista').classList.toggle('oculto', cual !== 'vista');
   };
 
+  // Se ve el mes en curso; del 1 al 7 también el mes anterior (para cobrar la última semana).
+  // Misma regla que mesesVisibles() en services/vistaRepartidores.js.
+  function mesesVisibles() {
+    const hoy = new Date();
+    const actual = iso(hoy).slice(0, 7);
+    if (hoy.getDate() > 7) return [actual];
+    return [iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)).slice(0, 7), actual];
+  }
+
   const sumar = (lista) => {
     const s = { cantidad: lista.length, totalPlanilla: 0, devoluciones: 0, sinExistencia: 0, totalDescuentos: 0, entregado: 0, pago: 0 };
     for (const r of lista) for (const k of Object.keys(s)) if (k !== 'cantidad') s[k] += n(r[k]);
@@ -203,8 +213,12 @@
   }
 
   function dibujar() {
-    mesActual = iso(new Date()).slice(0, 7); // solo el mes en curso
-    $('mesNombre').textContent = nombreMes(mesActual);
+    const visibles = mesesVisibles();
+    if (!visibles.includes(mesActual)) mesActual = visibles[visibles.length - 1];
+    $('mesesVisibles').style.gridTemplateColumns = `repeat(${visibles.length}, 1fr)`;
+    $('mesesVisibles').innerHTML = visibles
+      .map((m) => `<button class="tab${m === mesActual ? ' activa' : ''}" data-mes="${m}">${nombreMes(m)}</button>`)
+      .join('');
 
     const delMes = repartos.filter((r) => r.mes === mesActual).sort((a, b) => b.fecha.localeCompare(a.fecha) || n(b.numeroReparto) - n(a.numeroReparto));
     const s = sumar(delMes);
@@ -247,6 +261,12 @@
 
   }
 
+  $('mesesVisibles').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mes]');
+    if (!b) return;
+    mesActual = b.dataset.mes;
+    dibujar();
+  });
   $('semanas').addEventListener('click', (e) => {
     const f = e.target.closest('[data-semana]');
     if (!f) return;
