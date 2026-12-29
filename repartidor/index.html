@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>ROM · Mis repartos</title>
+<!--
+  Página de SOLO LECTURA para cada repartidor, sin cuenta: un link secreto por repartidor  .../Romalog/repartidor/#<token>
+  Lee en tiempo real vista_repartidores/<token>/repartos (la arma la app ROM: services/vistaRepartidores.js).
+  Solo trae repartos RENDIDOS. "A cobrar" = 25 % de la comisión de cada reparto (campo pago, calculado en la app).
+  Semanas de lunes a sábado (un domingo va con la semana que empezó el lunes anterior), cortadas en el fin de mes.
+  Se publica junto con la web (GitHub Actions).
+-->
+<style>
+  :root {
+    --bg: #EDEEF0; --card: #FFFFFF; --input: #F2F3F5; --text: #1E2328; --text2: #7A7F87;
+    --pos: #2F7D5B; --neg: #B23A3A; --warn: #A66A16; --accent: #34586F; --border: #DBDDE0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181C; --card: #1E242B; --input: #262D35; --text: #ECEDEE; --text2: #9AA1AA;
+      --pos: #4CAF7D; --neg: #E0685F; --warn: #D99A4E; --accent: #6E9BBD; --border: #333A42;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  .oculto { display: none !important; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  .vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 0 var(--pos); animation: latido 2s infinite; }
+  .punto.off { background: var(--text2); animation: none; }
+  @keyframes latido { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pos) 60%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  button { font: inherit; cursor: pointer; }
+  .btn-texto { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 8px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+  .tile .lbl { color: var(--text2); font-size: 13px; }
+  .tile .val { font-size: 26px; font-weight: 700; margin-top: 6px; }
+  .tile .sub { color: var(--text2); font-size: 12px; margin-top: 2px; }
+  /* Cada pestaña es un botón separado (con su borde), para que se note que son secciones distintas. */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1.8fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .tab { border: 1px solid var(--border); background: var(--card); color: var(--text2); border-radius: 12px; padding: 12px 6px; font-size: 13.5px; font-weight: 600; }
+  /* Celular: las 4 pestañas en 2 filas, así entra "Transferencias pendientes" completo. */
+  @media (max-width: 560px) { .tabs { grid-template-columns: 1fr 1fr; } }
+  .fila.toca { cursor: pointer; }
+  .flecha { color: var(--accent); font-size: 12px; margin-left: 6px; }
+  .detalle { background: var(--input); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+  .linea { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13.5px; }
+  .linea .l { color: var(--text2); }
+  .linea .v { font-weight: 600; white-space: nowrap; }
+  .linea.fuerte { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 9px; }
+  .linea.fuerte .l { color: var(--text); font-weight: 700; }
+  .resumen .linea { font-size: 15px; padding: 8px 0; }
+  .resumen h2 { font-size: 16px; margin: 0 0 6px; }
+  .resumen .nota { color: var(--text2); font-size: 12.5px; margin-bottom: 8px; }
+  .acc { color: var(--accent); } 
+  .tab.activa { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .fila:first-child { border-top: 0; }
+  .fila .izq { min-width: 0; }
+  .titulo { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--text2); font-size: 12.5px; margin-top: 3px; }
+  .monto { font-weight: 700; font-size: 15px; white-space: nowrap; text-align: right; }
+  .monto .chico { display: block; font-weight: 500; font-size: 12px; color: var(--neg); margin-top: 3px; }
+  .estado { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 3px 10px; }
+  .estado.calle { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+  .estado.listo { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .neg { color: var(--neg); } .pos { color: var(--pos); }
+  .total { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .total .lbl { color: var(--text2); font-size: 13px; font-weight: 600; letter-spacing: .3px; }
+  .total .val { font-size: 18px; font-weight: 700; }
+  input[type=search], input[type=email], input[type=password] { width: 100%; background: var(--input); color: var(--text); border: 1px solid transparent; border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 15px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  .buscar { margin-bottom: 12px; }
+  .vacio { color: var(--text2); text-align: center; padding: 18px 0 8px; font-size: 14px; }
+  .login { max-width: 380px; margin: 12vh auto 0; }
+  .login h1 { margin-bottom: 4px; }
+  .login p { color: var(--text2); margin: 0 0 18px; font-size: 14px; }
+  .login input { margin-bottom: 10px; }
+  .btn { width: 100%; border: 0; border-radius: 12px; padding: 13px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
+  .btn:disabled { opacity: .6; }
+  .error { color: var(--neg); font-size: 13.5px; margin-top: 10px; min-height: 18px; }
+  .pie { color: var(--text2); font-size: 12px; text-align: center; margin-top: 8px; }
+  @media (max-width: 380px) { .tile .val { font-size: 22px; } }
+  .tile .val { white-space: nowrap; }
+  @media (max-width: 420px) { .tile .val { font-size: 21px; } }
+  .mes { display: flex; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; }
+  .mes button { background: none; border: 0; color: var(--accent); font-size: 22px; padding: 8px 18px; }
+  .mes button:disabled { opacity: .25; cursor: default; }
+  .mes .nom { flex: 1; text-align: center; font-weight: 700; font-size: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 6px; }
+  .fila.sel .titulo { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="pantallaSinLink" class="login oculto">
+    <h1>ROM · Mis repartos</h1>
+    <p id="textoSinLink">Este link está incompleto. Pedí el link de nuevo.</p>
+  </section>
+
+  <section id="pantallaVista" class="oculto">
+    <header>
+      <div>
+        <h1 id="titulo">Mis repartos</h1>
+        <div class="vivo"><span id="punto" class="punto off"></span><span id="estadoVivo">Conectando…</span></div>
+      </div>
+    </header>
+
+    <div class="mes">
+      <button id="mesAnt" aria-label="Mes anterior">‹</button>
+      <div class="nom" id="mesNombre">–</div>
+      <button id="mesSig" aria-label="Mes siguiente">›</button>
+    </div>
+
+    <div class="tiles">
+      <div class="tile">
+        <div class="lbl">A cobrar del mes</div>
+        <div class="val pos" id="tCobrar">–</div>
+        <div class="sub" id="tCobrarSub">&nbsp;</div>
+      </div>
+      <div class="tile">
+        <div class="lbl">Entregado del mes</div>
+        <div class="val" id="tEntregado">–</div>
+        <div class="sub" id="tEntregadoSub">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="card"><h2>Por semana</h2><div id="semanas"></div></div>
+    <div class="card resumen" id="resumen"></div>
+    <div class="card"><h2>Por mes</h2><div id="meses"></div></div>
+
+    <div class="pie">Solo lectura · repartos rendidos · se actualiza solo</div>
+  </section>
+</div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+  import { getFirestore, collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+  // Misma configuración pública que src/firebase.js.
+  const app = initializeApp({
+    apiKey: 'AIzaSyBgXtsxPSTl2xXe5jAavTDKmm8qImR39mU',
+    authDomain: 'gruporomanuk-85a31.firebaseapp.com',
+    projectId: 'gruporomanuk-85a31',
+    storageBucket: 'gruporomanuk-85a31.firebasestorage.app',
+    messagingSenderId: '253488769993',
+    appId: '1:253488769993:web:1a5fa2763722728ada9618',
+  });
+  const db = getFirestore(app);
+  const TOKEN = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+
+  const $ = (id) => document.getElementById(id);
+  const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const MES_CORTO = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const DIAS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const plata = (v) => '$ ' + Math.round(Number(v) || 0).toLocaleString('es-AR');
+  const plata2 = (v) => '$ ' + (Number(v) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = (a, b) => (b ? ((a / b) * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0') + ' %';
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : 'Sin fecha');
+  const nombreMes = (clave) => { const [a, m] = clave.split('-').map(Number); return `${MESES[m - 1]} ${a}`; };
+  const n = (v) => Number(v) || 0;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const aFecha = (s) => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
+  const diaTexto = (d) => `${DIAS[d.getDay()]} ${d.getDate()}`;
+
+  let repartos = [];
+  let mesActual = '';
+  const abiertos = new Set(); // semanas desplegadas
+
+  const pantalla = (cual) => {
+    $('pantallaSinLink').classList.toggle('oculto', cual !== 'sinLink');
+    $('pantallaVista').classList.toggle('oculto', cual !== 'vista');
+  };
+
+  // Meses con datos + el mes en curso, de más viejo a más nuevo.
+  const mesesDisponibles = () => {
+    const hoy = iso(new Date()).slice(0, 7);
+    return [...new Set([...repartos.map((r) => r.mes), hoy])].filter(Boolean).sort();
+  };
+
+  const sumar = (lista) => {
+    const s = { cantidad: lista.length, totalPlanilla: 0, devoluciones: 0, sinExistencia: 0, totalDescuentos: 0, entregado: 0, pago: 0 };
+    for (const r of lista) for (const k of Object.keys(s)) if (k !== 'cantidad') s[k] += n(r[k]);
+    return s;
+  };
+
+  // Semana de lunes a sábado (el domingo queda con la semana del lunes anterior), cortada al mes.
+  function semanasDe(lista, mes) {
+    const [a, m] = mes.split('-').map(Number);
+    const primero = new Date(a, m - 1, 1);
+    const ultimo = new Date(a, m, 0);
+    const grupos = new Map();
+    for (const r of lista) {
+      const d = aFecha(r.fecha);
+      const lunes = new Date(d); lunes.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const clave = iso(lunes);
+      if (!grupos.has(clave)) {
+        const sabado = new Date(lunes); sabado.setDate(lunes.getDate() + 5);
+        const desde = lunes < primero ? primero : lunes;
+        const hasta = sabado > ultimo ? ultimo : sabado;
+        grupos.set(clave, { clave, desde, hasta, repartos: [] });
+      }
+      grupos.get(clave).repartos.push(r);
+    }
+    return [...grupos.values()].sort((x, y) => y.clave.localeCompare(x.clave));
+  }
+
+  function dibujar() {
+    const meses = mesesDisponibles();
+    if (!meses.includes(mesActual)) mesActual = meses[meses.length - 1];
+    const i = meses.indexOf(mesActual);
+    $('mesNombre').textContent = nombreMes(mesActual);
+    $('mesAnt').disabled = i <= 0;
+    $('mesSig').disabled = i >= meses.length - 1;
+
+    const delMes = repartos.filter((r) => r.mes === mesActual).sort((a, b) => b.fecha.localeCompare(a.fecha) || n(b.numeroReparto) - n(a.numeroReparto));
+    const s = sumar(delMes);
+    $('tCobrar').textContent = plata(s.pago);
+    $('tCobrarSub').textContent = `${s.cantidad} reparto${s.cantidad === 1 ? '' : 's'} rendido${s.cantidad === 1 ? '' : 's'}`;
+    $('tEntregado').textContent = plata(s.entregado);
+    $('tEntregadoSub').textContent = `Devoluciones ${pct(s.devoluciones, s.totalPlanilla)}`;
+
+    // Por semana
+    const semanas = semanasDe(delMes, mesActual);
+    $('semanas').innerHTML = semanas.length
+      ? semanas.map((w) => {
+          const t = sumar(w.repartos);
+          const abierto = abiertos.has(w.clave);
+          const titulo = `${diaTexto(w.desde)} – ${diaTexto(w.hasta)} ${MES_CORTO[w.hasta.getMonth()]}`;
+          return `<div class="fila toca" data-semana="${w.clave}">
+              <div class="izq">
+                <div class="titulo">${titulo}<span class="flecha">${abierto ? '▾' : '▸'}</span></div>
+                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.devoluciones, t.totalPlanilla)}</div>
+              </div>
+              <div class="monto pos">${plata(t.pago)}</div>
+            </div>` +
+            (abierto
+              ? `<div class="detalle">${w.repartos.map((r) => `<div class="linea"><span class="l">N° ${esc(r.numeroReparto)} · ${fechaCorta(r.fecha)}${r.zona ? ' · ' + esc(r.zona) : ''}<br><small>Entregado ${plata(r.entregado)} · Devol. ${pct(r.devoluciones, r.totalPlanilla)}</small></span><span class="v pos">${plata2(r.pago)}</span></div>`).join('')}</div>`
+              : '');
+        }).join('')
+      : '<div class="vacio">Todavía no hay repartos rendidos este mes.</div>';
+
+    // Resumen del mes
+    const linea = (l, v, clase = '') => `<div class="linea${clase}"><span class="l">${l}</span><span class="v">${v}</span></div>`;
+    $('resumen').innerHTML = `<h2>Resumen de ${nombreMes(mesActual)}</h2>` + (s.cantidad
+      ? linea('Repartos rendidos', s.cantidad) +
+        linea('Total planilla', plata(s.totalPlanilla)) +
+        linea(`Devoluciones (${pct(s.devoluciones, s.totalPlanilla)})`, plata(s.devoluciones)) +
+        linea(`Sin existencia (${pct(s.sinExistencia, s.totalPlanilla)})`, plata(s.sinExistencia)) +
+        linea('Entregado', `<span class="acc">${plata(s.entregado)}</span>`, ' fuerte') +
+        linea('A cobrar', `<span class="pos">${plata2(s.pago)}</span>`)
+      : '<div class="vacio">Todavía no hay repartos rendidos este mes.</div>');
+
+    // Por mes (más nuevo primero); tocar un mes lo elige
+    const conDatos = meses.filter((m) => repartos.some((r) => r.mes === m)).reverse();
+    $('meses').innerHTML = conDatos.length
+      ? conDatos.map((m) => {
+          const t = sumar(repartos.filter((r) => r.mes === m));
+          return `<div class="fila toca${m === mesActual ? ' sel' : ''}" data-mes="${m}">
+              <div class="izq">
+                <div class="titulo">${nombreMes(m)}</div>
+                <div class="meta">${t.cantidad} reparto${t.cantidad === 1 ? '' : 's'} · Entregado ${plata(t.entregado)} · Devol. ${pct(t.devoluciones, t.totalPlanilla)}</div>
+              </div>
+              <div class="monto pos">${plata(t.pago)}</div>
+            </div>`;
+        }).join('')
+      : '<div class="vacio">Todavía no hay repartos rendidos.</div>';
+  }
+
+  $('mesAnt').addEventListener('click', () => { const m = mesesDisponibles(); mesActual = m[Math.max(0, m.indexOf(mesActual) - 1)]; dibujar(); });
+  $('mesSig').addEventListener('click', () => { const m = mesesDisponibles(); mesActual = m[Math.min(m.length - 1, m.indexOf(mesActual) + 1)]; dibujar(); });
+  $('semanas').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-semana]');
+    if (!f) return;
+    const k = f.dataset.semana;
+    abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k);
+    dibujar();
+  });
+  $('meses').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-mes]');
+    if (!f) return;
+    mesActual = f.dataset.mes;
+    dibujar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  if (!/^[a-z0-9]{20,}$/.test(TOKEN)) {
+    pantalla('sinLink');
+  } else {
+    pantalla('vista');
+    onSnapshot(
+      collection(db, 'vista_repartidores', TOKEN, 'repartos'),
+      (snap) => {
+        repartos = snap.docs
+          .map((d) => ({ numeroReparto: d.id, ...d.data() }))
+          .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.fecha || '')))
+          .map((r) => ({ ...r, mes: r.fecha.slice(0, 7) }));
+        const nombre = (repartos.find((r) => r.repartidor) || {}).repartidor;
+        if (nombre) { $('titulo').textContent = `Repartos de ${nombre}`; document.title = `ROM · ${nombre}`; }
+        const h = new Date();
+        $('estadoVivo').textContent = `En vivo · actualizado ${h.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
+        $('punto').classList.remove('off');
+        dibujar();
+      },
+      (err) => {
+        if (err.code === 'permission-denied') {
+          $('textoSinLink').textContent = 'Este link ya no es válido. Pedí el link nuevo.';
+          pantalla('sinLink');
+          return;
+        }
+        $('punto').classList.add('off');
+        $('estadoVivo').textContent = 'Sin conexión. Reintentando…';
+      }
+    );
+  }
+</script>
+</body>
+</html>
